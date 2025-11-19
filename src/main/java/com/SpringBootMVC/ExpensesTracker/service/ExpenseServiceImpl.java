@@ -5,99 +5,151 @@ import com.SpringBootMVC.ExpensesTracker.DTO.FilterDTO;
 import com.SpringBootMVC.ExpensesTracker.entity.Category;
 import com.SpringBootMVC.ExpensesTracker.entity.Expense;
 import com.SpringBootMVC.ExpensesTracker.repository.ExpenseRepository;
+
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
 public class ExpenseServiceImpl implements ExpenseService {
-    ExpenseRepository expenseRepository;
-    ClientService clientService;
-    CategoryService categoryService;
-    EntityManager entityManager;
+
+    private final ExpenseRepository expenseRepository;
+    private final ClientService clientService;
+    private final CategoryService categoryService;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Autowired
-    public ExpenseServiceImpl(ExpenseRepository expenseRepository, ClientService clientService
-            , CategoryService categoryService, EntityManager entityManager) {
+    public ExpenseServiceImpl(ExpenseRepository expenseRepository,
+                              ClientService clientService,
+                              CategoryService categoryService) {
         this.expenseRepository = expenseRepository;
         this.clientService = clientService;
         this.categoryService = categoryService;
-        this.entityManager = entityManager;
     }
 
-
     @Override
-    public Expense findExpenseById(int id) {
+    public Expense findExpenseById(Integer id) {
         return expenseRepository.findById(id).orElse(null);
     }
 
+    // ------------------------- SAVE -------------------------
     @Transactional
     @Override
-    public void save(ExpenseDTO expenseDTO) {
-        System.out.println(expenseDTO);
+    public void save(ExpenseDTO dto) {
+
         Expense expense = new Expense();
-        expense.setAmount(expenseDTO.getAmount());
-        expense.setDateTime(expenseDTO.getDateTime());
-        expense.setDescription(expenseDTO.getDescription());
-        expense.setClient(clientService.findClientById(expenseDTO.getClientId()));
-        Category category = categoryService.findCategoryByName(expenseDTO.getCategory());
-        expense.setCategory(category);
+        expense.setAmount(dto.getAmount());
+        expense.setDescription(dto.getDescription());
+        expense.setDateTime(parseDateTimeString(dto.getDateTime()));
+
+        // client
+        if (dto.getClientId() != null) {
+            expense.setClient(clientService.findClientById(dto.getClientId()));
+        }
+
+        // category
+        if (dto.getCategoryId() != null) {
+            Category category = categoryService.findCategoryById(dto.getCategoryId());
+            expense.setCategory(category);
+        } else {
+            expense.setCategory(null);
+        }
+
         expenseRepository.save(expense);
     }
 
+    // ------------------------- UPDATE -------------------------
     @Override
-    public void update(ExpenseDTO expenseDTO) {
-        Expense existingExpense = expenseRepository.findById(expenseDTO.getExpenseId()).orElse(null);
-        existingExpense.setAmount(expenseDTO.getAmount());
-        existingExpense.setDateTime(expenseDTO.getDateTime());
-        existingExpense.setDescription(expenseDTO.getDescription());
-        Category category = categoryService.findCategoryByName(expenseDTO.getCategory());
-        existingExpense.setCategory(category);
-        expenseRepository.save(existingExpense);
+    public void update(ExpenseDTO dto) {
+
+        Expense expense = expenseRepository.findById(dto.getExpenseId()).orElse(null);
+        if (expense == null) return;
+
+        expense.setAmount(dto.getAmount());
+        expense.setDescription(dto.getDescription());
+
+        if (dto.getDateTime() != null && !dto.getDateTime().isEmpty()) {
+            expense.setDateTime(parseDateTimeString(dto.getDateTime()));
+        }
+
+        if (dto.getCategoryId() != null) {
+            Category category = categoryService.findCategoryById(dto.getCategoryId());
+            expense.setCategory(category);
+        } else {
+            expense.setCategory(null);
+        }
+
+        expenseRepository.save(expense);
     }
 
+    // ------------------------- FIND ALL -------------------------
     @Override
     public List<Expense> findAllExpenses() {
         return expenseRepository.findAll();
     }
 
+    // ------------------------- FIND BY CLIENT -------------------------
     @Override
-    public List<Expense> findAllExpensesByClientId(int id) {
+    public List<Expense> findAllExpensesByClientId(Integer id) {
         return expenseRepository.findByClientId(id);
     }
 
+    // ------------------------- DELETE -------------------------
     @Override
-    public void deleteExpenseById(int id) {
+    public void deleteExpenseById(Integer id) {
         expenseRepository.deleteById(id);
     }
 
+    // ------------------------- FILTER -------------------------
     @Override
     public List<Expense> findFilterResult(FilterDTO filter) {
-        String query = "select e from Expense e where";
-        if (!"all".equals(filter.getCategory())) {
-            String category = filter.getCategory();
-            int categoryId = categoryService.findCategoryByName(category).getId();
-            query += String.format(" e.category.id = %d AND", categoryId);
+
+        String query = "SELECT e FROM Expense e WHERE 1=1";
+
+        if (filter != null) {
+
+            // category
+            if (filter.getCategory() != null && !filter.getCategory().equals("all")) {
+                Category category = categoryService.findCategoryByName(filter.getCategory());
+                if (category != null) {
+                    query += " AND e.category.id = " + category.getId();
+                }
+            }
+
+            // amount range
+            query += " AND e.amount BETWEEN " + filter.getFrom() + " AND " + filter.getTo();
         }
-        int from = filter.getFrom();
-        int to = filter.getTo();
-        query += String.format(" e.amount between %d and %d", from, to);
-        if (!"all".equals(filter.getYear())) {
-            query += String.format(" AND CAST(SUBSTRING(e.dateTime, 1, 4) AS INTEGER) = %s", filter.getYear());
-        }
-        if (!"all".equals(filter.getMonth())) {
-            query += String.format(" AND CAST(SUBSTRING(e.dateTime, 6, 2) AS INTEGER) = %s", filter.getMonth());
-        }
-        TypedQuery<Expense> expenseTypedQuery = entityManager.createQuery(query, Expense.class);
-        List<Expense> expenseList = expenseTypedQuery.getResultList();
-        return expenseList;
+
+        TypedQuery<Expense> q = entityManager.createQuery(query, Expense.class);
+        return q.getResultList();
     }
 
+    // ------------------------- DATE PARSER -------------------------
+    private LocalDateTime parseDateTimeString(String s) {
+        if (s == null || s.isBlank()) return LocalDateTime.now();
 
+        DateTimeFormatter[] fmts = new DateTimeFormatter[]{
+                DateTimeFormatter.ISO_LOCAL_DATE_TIME,
+                DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"),
+                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),
+                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+        };
 
+        for (DateTimeFormatter fmt : fmts) {
+            try {
+                return LocalDateTime.parse(s, fmt);
+            } catch (Exception ignored) {}
+        }
 
+        return LocalDateTime.now();
+    }
 }

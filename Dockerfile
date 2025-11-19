@@ -1,42 +1,21 @@
-#———stage1 - jar builder ————-
-
-# Maven image
-
-FROM maven:3.8.3-openjdk-17 AS builder 
-
-# Set working directory
+# -------- Stage 1: Build JAR --------
+FROM maven:3.9.4-eclipse-temurin-21 AS builder
 
 WORKDIR /app
 
-# Copy source code from local to container
+COPY pom.xml .
+COPY src ./src
 
-COPY . /app
+RUN mvn clean package -DskipTests
 
-# Build application and skip test cases
 
-#EXPOSE 8080
+# -------- Stage 2: Run Application --------
+FROM eclipse-temurin:21-jre
 
-RUN mvn clean install -DskipTests=true
+WORKDIR /app
 
-#ENTRYPOINT ["java", "-jar", "/expenseapp.jar"]
-
-#--------------------------------------
-# Stage 2 - app build
-#--------------------------------------
-
-# Import small size java image
-
-FROM openjdk:17-alpine
-
-WORKDIR /app 
-
-# Copy build from stage 1 (builder)
-
-COPY --from=builder /app/target/*.jar /app/target/expenseapp.jar
-
-# Expose application port 
+COPY --from=builder /app/target/*.jar app.jar
 
 EXPOSE 8080
 
-# Start the application
-ENTRYPOINT ["java", "-jar", "/app/target/expenseapp.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

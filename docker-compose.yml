@@ -1,4 +1,5 @@
 version: "3.8"
+
 services:
   mysql:
     image: mysql:latest
@@ -11,7 +12,7 @@ services:
     networks:
       - appbridge
     healthcheck:
-      test: ["CMD","mysqladmin","ping","-h","localhost","-uroot","-pTest@123"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pTest@123"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -19,18 +20,20 @@ services:
     restart: always
 
   mainapp:
-    image: snehcreate/expensetracker_v3
+    build: .
+    image: expensetracker_local   # <-- LOCAL image built from your Dockerfile
     container_name: Expensetracker
     environment:
       SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/expenses_tracker?allowPublicKeyRetrieval=true&useSSL=false"
       SPRING_DATASOURCE_PASSWORD: Test@123
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/expenses_tracker?allowPublicKeyRetrieval=true&useSSL=false
     ports:
       - "8080:8080"
     networks:
       - appbridge
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
     restart: always
 
 networks:

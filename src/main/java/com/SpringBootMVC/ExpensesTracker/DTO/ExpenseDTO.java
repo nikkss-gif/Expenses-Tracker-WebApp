@@ -1,30 +1,47 @@
 package com.SpringBootMVC.ExpensesTracker.DTO;
-
 public class ExpenseDTO {
-    private int expenseId;
-    private int clientId;
+
+    private Integer expenseId;
+    private Integer clientId;
+    private Integer categoryId; 
+    private Integer amount;
+
     private String category;
-    private int amount;
     private String dateTime;
     private String description;
 
-    public ExpenseDTO() {
-    }
+    public ExpenseDTO() {}
 
-    public int getExpenseId() {
+    public Integer getExpenseId() {
         return expenseId;
     }
 
-    public void setExpenseId(int expenseId) {
+    public void setExpenseId(Integer expenseId) {
         this.expenseId = expenseId;
     }
 
-    public int getClientId() {
+    public Integer getClientId() {
         return clientId;
     }
 
-    public void setClientId(int clientId) {
+    public void setClientId(Integer clientId) {
         this.clientId = clientId;
+    }
+
+    public Integer getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(Integer categoryId) {
+        this.categoryId = categoryId;
+    }
+
+    public Integer getAmount() {
+        return amount;
+    }
+
+    public void setAmount(Integer amount) {
+        this.amount = amount;
     }
 
     public String getCategory() {
@@ -33,14 +50,6 @@ public class ExpenseDTO {
 
     public void setCategory(String category) {
         this.category = category;
-    }
-
-    public int getAmount() {
-        return amount;
-    }
-
-    public void setAmount(int amount) {
-        this.amount = amount;
     }
 
     public String getDateTime() {
@@ -53,20 +62,11 @@ public class ExpenseDTO {
 
     public String getDescription() {
         return description;
-    }
+    }   
 
     public void setDescription(String description) {
         this.description = description;
     }
 
-    @Override
-    public String toString() {
-        return "ExpenseDTO{" +
-                "clientId=" + clientId +
-                ", category='" + category + '\'' +
-                ", amount=" + amount +
-                ", dateTime='" + dateTime + '\'' +
-                ", description='" + description + '\'' +
-                '}';
-    }
+    // Rest remains same
 }

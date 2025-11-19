@@ -36,7 +36,7 @@ Build the project using your preferred IDE or with Maven:
 `mvn clean install`.
 
 4. **Run the application:**
-`java -jar target/expenses-tracker.jar`.
+`mvn spring-boot:run`.
 
 5. **Access the App:**
 Open your web browser and navigate to `http://localhost:8080`.
